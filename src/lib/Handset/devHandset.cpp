@@ -6,6 +6,7 @@
 #include "SBUSHandset.h"
 #include "POWERMGNT.h"
 #include "devHandset.h"
+#include "logging.h"
 
 #include "CRSFEndpoint.h"
 
