@@ -60,15 +60,21 @@ uint16_t SBUSHandset::decodeChannel(uint8_t byte1, uint8_t byte2, uint8_t shift)
 {
     // SBUS channels are 11-bit values (0-2047)
     // Each channel spans across bytes in little-endian format
-    // The bit extraction must account for the inverted signal
-    uint16_t rawValue = ((uint16_t)byte2 << shift) | (byte1 >> (8 - shift));
-    rawValue &= 0x07FF; // Mask to 11 bits (0-2047)
+    // Since UART hardware already inverts the signal (true parameter in begin),
+    // the data we read is already non-inverted.
     
-    // Invert the value since SBUS uses inverted logic
-    // SBUS range: 172 (min) to 1988 (max), 988 (center)
-    // After inversion: 1988 becomes min, 172 becomes max
-    // We need to flip the range back: newValue = 2047 - rawValue
-    rawValue = 2047 - rawValue;
+    // Extract 11 bits spanning two bytes
+    // Example for channel 0 (shift=0): bits 0-7 in byte1, bits 8-10 in byte2[0-2]
+    // Example for channel 1 (shift=3): bits 0-2 in byte1[5-7], bits 3-10 in byte2
+    uint16_t rawValue;
+    
+    if (shift == 0) {
+        rawValue = byte1 | ((byte2 & 0x07) << 8);
+    } else {
+        rawValue = (byte1 >> shift) | ((byte2 << (8 - shift)) & 0x07FF);
+    }
+    
+    rawValue &= 0x07FF; // Mask to 11 bits (0-2047)
     
     return rawValue;
 }
