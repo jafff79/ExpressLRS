@@ -20,7 +20,7 @@ const HARDWARE_SCHEMA = [
 
     /* FEATURE: NOT IS_8285 */
     {
-        title: 'Serial2 Pins (SBUS Input)', rows: [
+        title: 'SBUS Pins', rows: [
             {
                 id: 'serial1_rx',
                 label: 'RX pin',
@@ -30,7 +30,7 @@ const HARDWARE_SCHEMA = [
             },
             {
                 id: 'serial1_tx',
-                label: 'TX pin',
+                label: 'TX pin (not used for SBUS)',
                 type: 'uint',
                 icon: 'output',
                 desc: 'Serial2 TX - ESP32 targets only (not used for SBUS)'
