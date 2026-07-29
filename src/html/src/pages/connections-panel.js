@@ -149,7 +149,6 @@ class ConnectionsPanel extends LitElement {
         else if (!!(features & 4)) str.push(html`<span style="color: #696969; background-color: #fab4a8" class="badge">SCL</span>`)
         else if (!!(features & 8)) str.push(html`<span style="color: #696969; background-color: #fab4a8" class="badge">SDA</span>`)
 
-        // SBUS (Serial2)
         if ((features & 96) === 96) str.push(html`<span style="color: #696969; background-color: #36b5ff" class="badge">SBUS</span>`)
         else if (!!(features & 32)) str.push(html`<span style="color: #696969; background-color: #36b5ff" class="badge">SBUS RX</span>`)
         else if (!!(features & 64)) str.push(html`<span style="color: #696969; background-color: #36b5ff" class="badge">SBUS TX</span>`)

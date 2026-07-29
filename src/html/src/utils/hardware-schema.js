@@ -35,7 +35,8 @@ const HARDWARE_SCHEMA = [
                 icon: 'output',
                 desc: 'Serial2 TX - ESP32 targets only (not used for SBUS)'
             },
-        ]
+        ],
+        featureCheck: 'has_serial1_pins'
     },
     /* /FEATURE: NOT IS_8285 */
 
