@@ -18,7 +18,7 @@ void SBUSHandset::Begin()
     
     // Configure SBUS pin from hardware configuration
     // This allows the pin to be set via web interface through hardware.json
-    int sbusPin = GPIO_PIN_RCSIGNAL_RX;
+    int sbusPin = GPIO_PIN_SERIAL1_RX;
     
     if (sbusPin == UNDEF_PIN)
     {
