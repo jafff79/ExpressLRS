@@ -30,7 +30,8 @@ void SBUSHandset::Begin()
     
     // Initialize UART for SBUS
     // SBUS protocol: 100000 baud, 8E2 (8 data bits, Even parity, 2 stop bits), inverted
-    // Note: ESP32 UART doesn't support even parity directly, so we use SERIAL_8N2 and handle it
+    // ESP32 doesn't support even parity directly, so we use SERIAL_8N2 and handle inversion
+    // The 'true' parameter inverts the signal (SBUS is inverted logic)
     SBUSport.begin(SBUS_BAUD, SERIAL_8N2, sbusPin, -1, true); // RX pin, no TX, inverted=true
     SBUSport.setTimeout(0); // No timeout for continuous reading
     
@@ -59,13 +60,16 @@ uint16_t SBUSHandset::decodeChannel(uint8_t byte1, uint8_t byte2, uint8_t shift)
 {
     // SBUS channels are 11-bit values (0-2047)
     // Each channel spans across bytes in little-endian format
+    // The bit extraction must account for the inverted signal
     uint16_t rawValue = ((uint16_t)byte2 << shift) | (byte1 >> (8 - shift));
     rawValue &= 0x07FF; // Mask to 11 bits (0-2047)
     
-    // Convert SBUS range (172-1988) to CRSF range (172-1988)
-    // SBUS: 172 = min, 1988 = max, 988 = center
-    // CRSF: 172 = min, 1988 = max, 988 = center
-    // They use the same range, so direct mapping works
+    // Invert the value since SBUS uses inverted logic
+    // SBUS range: 172 (min) to 1988 (max), 988 (center)
+    // After inversion: 1988 becomes min, 172 becomes max
+    // We need to flip the range back: newValue = 2047 - rawValue
+    rawValue = 2047 - rawValue;
+    
     return rawValue;
 }
 
