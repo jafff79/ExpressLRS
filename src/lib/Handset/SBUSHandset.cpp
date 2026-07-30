@@ -17,7 +17,6 @@ void SBUSHandset::Begin()
     DBGLN("Starting SBUS Handset...");
     
     // Configure SBUS pin from hardware configuration
-    // This allows the pin to be set via web interface through hardware.json
     int sbusPin = GPIO_PIN_SERIAL1_RX;
     
     if (sbusPin == UNDEF_PIN)
@@ -29,16 +28,16 @@ void SBUSHandset::Begin()
     DBGLN("SBUS configured on pin %d", sbusPin);
     
     // Initialize UART for SBUS
-    // SBUS protocol: 100000 baud, 8E2 (8 data bits, Even parity, 2 stop bits), inverted
-    // ESP32 doesn't support even parity directly, so we use SERIAL_8N2 and handle inversion
-    // The 'true' parameter inverts the signal (SBUS is inverted logic)
-    SBUSport.begin(SBUS_BAUD, SERIAL_8N2, sbusPin, -1, true); // RX pin, no TX, inverted=true
-    SBUSport.setTimeout(0); // No timeout for continuous reading
+    // SBUS: 100000 baud, 8E2, inverted logic.
+    // We use SERIAL_8N2 and manually invert bytes because hardware inversion
+    // combined with parity issues can cause data corruption.
+    SBUSport.begin(SBUS_BAUD, SERIAL_8N2, sbusPin, -1, false); // No hardware inversion
+    SBUSport.setTimeout(0);
     
     sbusFramePosition = 0;
     receivingFrame = false;
     
-    // Clear any garbage in the buffer
+    // Clear buffer
     while (SBUSport.available())
     {
         SBUSport.read();
@@ -162,12 +161,17 @@ void SBUSHandset::handleInput()
     {
         uint8_t byte = SBUSport.read();
         
-        // Look for start byte
+        // SBUS is inverted logic: idle=1, start=0. 
+        // Since we disabled hardware inversion, we must invert manually.
+        // Inverted byte: ~byte
+        uint8_t invByte = ~byte;
+        
+        // Look for start byte (0x0F)
         if (!receivingFrame)
         {
-            if (byte == SBUS_START_BYTE)
+            if (invByte == SBUS_START_BYTE)
             {
-                sbusBuffer[0] = byte;
+                sbusBuffer[0] = invByte;
                 sbusFramePosition = 1;
                 receivingFrame = true;
             }
@@ -175,8 +179,8 @@ void SBUSHandset::handleInput()
         }
         else
         {
-            // Collect frame bytes
-            sbusBuffer[sbusFramePosition++] = byte;
+            // Collect frame bytes (inverted)
+            sbusBuffer[sbusFramePosition++] = invByte;
             
             // Check if frame is complete (25 bytes total)
             if (sbusFramePosition >= SBUS_FRAME_SIZE)
