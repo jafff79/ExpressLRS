@@ -161,32 +161,26 @@ void SBUSHandset::handleInput()
     {
         uint8_t byte = SBUSport.read();
         
-        // SBUS signal is inverted (Active Low). Since we disabled hardware inversion,
-        // we must invert each byte manually to get the correct data.
-        byte = ~byte;
+        // DEBUG: Print raw byte immediately to see what we are getting
+        DBG("%02X ", byte);
         
-        // Look for start byte (0x0F)
-        if (!receivingFrame)
+        // Collect bytes into buffer just to keep structure, but mainly logging
+        sbusBuffer[sbusFramePosition++] = byte;
+        
+        // If we have 25 bytes, print a newline and reset counter for visual separation
+        if (sbusFramePosition >= 25)
         {
-            if (byte == SBUS_START_BYTE)
-            {
-                sbusBuffer[0] = byte;
-                sbusFramePosition = 1;
-                receivingFrame = true;
-            }
-            // Ignore other bytes until we find start byte
-        }
-        else
-        {
-            // Collect frame bytes (manually inverted above)
-            sbusBuffer[sbusFramePosition++] = byte;
+            DBGLN(""); // Newline after packet
+            DBGLN("--- End of 25 bytes ---");
+            sbusFramePosition = 0;
             
-            // Check if frame is complete (25 bytes total)
-            if (sbusFramePosition >= SBUS_FRAME_SIZE)
-            {
-                processSbusFrame();
-                receivingFrame = false;
-                sbusFramePosition = 0;
+            // Optional: Check start byte in raw data
+            if (sbusBuffer[0] == 0x0F) {
+                DBGLN("Raw Start Byte OK (0x0F)");
+            } else if (sbusBuffer[0] == 0xF0) {
+                DBGLN("Raw Start Byte looks inverted (0xF0)");
+            } else {
+                DBGLN("Raw Start Byte unknown: %02X", sbusBuffer[0]);
             }
         }
     }
