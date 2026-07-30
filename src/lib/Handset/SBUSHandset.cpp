@@ -64,16 +64,7 @@ uint16_t SBUSHandset::decodeChannel(uint8_t byte1, uint8_t byte2, uint8_t shift)
     // the data we read is already non-inverted.
     
     // Extract 11 bits spanning two bytes
-    // Example for channel 0 (shift=0): bits 0-7 in byte1, bits 8-10 in byte2[0-2]
-    // Example for channel 1 (shift=3): bits 0-2 in byte1[5-7], bits 3-10 in byte2
-    uint16_t rawValue;
-    
-    if (shift == 0) {
-        rawValue = byte1 | ((byte2 & 0x07) << 8);
-    } else {
-        rawValue = (byte1 >> shift) | ((byte2 << (8 - shift)) & 0x07FF);
-    }
-    
+    uint16_t rawValue = (byte1 >> shift) | ((uint16_t)byte2 << (8 - shift));
     rawValue &= 0x07FF; // Mask to 11 bits (0-2047)
     
     return rawValue;
@@ -93,21 +84,28 @@ void SBUSHandset::processSbusFrame()
     const uint8_t MAX_SBUS_CHANNELS = 16;
     
     // Decode 16 channels from SBUS frame
-    // Channel data starts at byte 1, each channel is 11 bits
+    // Channel data starts at byte 1, each channel is 11 bits packed consecutively
+    // Byte layout: [start][ch1_low8][ch1_hi2|ch2_low6][ch2_hi4|ch3_low4]...[end]
     for (int i = 0; i < MAX_SBUS_CHANNELS; i++)
     {
-        uint8_t byte1 = sbusBuffer[1 + i * 11 / 8];
-        uint8_t byte2 = sbusBuffer[1 + i * 11 / 8 + 1];
+        int byteIndex = 1 + (i * 11) / 8;
+        uint8_t byte1 = sbusBuffer[byteIndex];
+        uint8_t byte2 = sbusBuffer[byteIndex + 1];
         uint8_t shift = (i * 11) % 8;
         
         uint16_t sbusValue = decodeChannel(byte1, byte2, shift);
         
-        // Map SBUS value to CRSF value
-        // Both use 11-bit range (0-2047), but typical ranges are:
-        // SBUS: 172 (min) to 1988 (max), 988 (center)
-        // CRSF: 172 (min) to 1988 (max), 988 (center)
-        // Direct mapping works as they use the same scale
-        channels[i] = sbusValue;
+        // Map SBUS value (172-1811) to CRSF value (198-1794)
+        // SBUS typical range: 172 (min), 992 (center), 1811 (max)
+        // CRSF typical range: 198 (min), 992 (center), 1794 (max)
+        uint16_t crsfValue;
+        if (sbusValue < 172) sbusValue = 172;
+        if (sbusValue > 1811) sbusValue = 1811;
+        
+        // Linear interpolation: crsf = 198 + (sbus - 172) * (1794 - 198) / (1811 - 172)
+        crsfValue = 198 + ((uint32_t)(sbusValue - 172) * 1596) / 1639;
+        
+        channels[i] = crsfValue;
     }
     
     // Extract flags from byte 23 (optional failsafe byte)
