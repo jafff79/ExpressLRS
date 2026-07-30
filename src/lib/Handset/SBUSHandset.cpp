@@ -28,10 +28,9 @@ void SBUSHandset::Begin()
     DBGLN("SBUS configured on pin %d", sbusPin);
     
     // Initialize UART for SBUS
-    // SBUS: 100000 baud, 8E2, inverted logic.
-    // We use SERIAL_8N2 and manually invert bytes because hardware inversion
-    // combined with parity issues can cause data corruption.
-    SBUSport.begin(SBUS_BAUD, SERIAL_8N2, sbusPin, -1, false); // No hardware inversion
+    // SBUS: 100000 baud, 8N2, inverted logic.
+    // Enable hardware inversion so UART reads the inverted SBUS signal correctly.
+    SBUSport.begin(SBUS_BAUD, SERIAL_8N2, sbusPin, -1, true); // TRUE = hardware inversion enabled
     SBUSport.setTimeout(0);
     
     sbusFramePosition = 0;
@@ -161,17 +160,15 @@ void SBUSHandset::handleInput()
     {
         uint8_t byte = SBUSport.read();
         
-        // SBUS is inverted logic: idle=1, start=0. 
-        // Since we disabled hardware inversion, we must invert manually.
-        // Inverted byte: ~byte
-        uint8_t invByte = ~byte;
+        // Hardware inversion is enabled, so data is already non-inverted.
+        // Do NOT invert manually.
         
         // Look for start byte (0x0F)
         if (!receivingFrame)
         {
-            if (invByte == SBUS_START_BYTE)
+            if (byte == SBUS_START_BYTE)
             {
-                sbusBuffer[0] = invByte;
+                sbusBuffer[0] = byte;
                 sbusFramePosition = 1;
                 receivingFrame = true;
             }
@@ -179,8 +176,8 @@ void SBUSHandset::handleInput()
         }
         else
         {
-            // Collect frame bytes (inverted)
-            sbusBuffer[sbusFramePosition++] = invByte;
+            // Collect frame bytes (already non-inverted thanks to hardware inversion)
+            sbusBuffer[sbusFramePosition++] = byte;
             
             // Check if frame is complete (25 bytes total)
             if (sbusFramePosition >= SBUS_FRAME_SIZE)
